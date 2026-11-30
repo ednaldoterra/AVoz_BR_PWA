@@ -1,11 +1,24 @@
 {
   "name": "AVoz_BR_PWA - Agendador de Links",
   "short_name": "AVoz_BR_PWA",
-  "description": "Agendador de Links ao Vivo com Watchdog Automático — Desenvolvido por Ednaldo Terra",
-  "start_url": "./",
+  "description": "Agendador de links ao vivo com watchdog automático",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b1120",
   "theme_color": "#0b1120",
-  "orientation": "any"
+  "icons": [
+    {
+      "src": "./icone_voz_br_192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icone_voz_br_512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
