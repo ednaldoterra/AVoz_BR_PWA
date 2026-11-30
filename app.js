@@ -322,20 +322,20 @@ function atualizarTimerRestante(agendamentoAtivo) {
   if (!elTimer) return;
 
   // Se não houver agendamento ativo (ou se for apenas teste manual sem fim)
-  if (!agendamentoAtivo || !agendamentoAtivo.fim) {
+  if (!agendamentoAtivo || !agendamentoAtivo.horaFim) {
     elTimer.textContent = "Tempo restante: --:--:--";
     elTimer.classList.remove("ativo");
     return;
   }
 
   const agora = new Date();
-  const [hFim, mFim, sFim = 0] = agendamentoAtivo.fim.split(":").map(Number);
+  const [hFim, mFim, sFim = 0] = agendamentoAtivo.horaFim.split(":").map(Number);
 
   const dataFim = new Date(agora);
   dataFim.setHours(hFim, mFim, sFim, 0);
 
   // Caso o agendamento atravesse a meia-noite (ex: 23:00 até 01:00)
-  if (dataFim <= agora && agendamentoAtivo.inicio > agendamentoAtivo.fim) {
+  if (dataFim <= agora && agendamentoAtivo.inicio > agendamentoAtivo.horaFim) {
     dataFim.setDate(dataFim.getDate() + 1);
   }
 
