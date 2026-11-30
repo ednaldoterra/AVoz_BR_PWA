@@ -13,6 +13,7 @@ var statusSistemaEl = document.getElementById('status-sistema');
 var indicadorNoAr = document.getElementById('indicador-no-ar');
 var programaAtualEl = document.getElementById('programa-atual');
 var urlAtualEl = document.getElementById('url-atual');
+var timerRestanteEl = document.getElementById('timer-restante');
 var statusConexaoEl = document.getElementById('status-conexao');
 
 var audioPlayer = document.getElementById('audio-player');
@@ -37,7 +38,7 @@ var nomesDias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 // 1. REGISTRO DO SERVICE WORKER (PWA)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=3').then(function (reg) {
+    navigator.serviceWorker.register('./sw.js?v=5').then(function (reg) {
       reg.update();
     }).catch(function (err) {
       console.log('Aviso Service Worker:', err);
@@ -105,6 +106,7 @@ function iniciarStream(item, isManual) {
     btnParar.disabled = false;
   }
 
+  atualizarTimerRestante(tocandoAtualmente);
   conectarAudio(item.url, false);
 }
 
@@ -190,12 +192,59 @@ function pararReproducao(foiManual) {
   if (urlAtualEl) {
     urlAtualEl.textContent = 'Aguardando horário programado...';
   }
+  atualizarTimerRestante(null);
 }
 
 function atualizarStatusConexao(texto, classe) {
   if (!statusConexaoEl) return;
   statusConexaoEl.textContent = texto;
   statusConexaoEl.className = 'conn-badge ' + classe;
+}
+
+function atualizarTimerRestante(itemAtivo) {
+  if (!timerRestanteEl) return;
+
+  if (!itemAtivo || !itemAtivo.fim) {
+    timerRestanteEl.textContent = 'Tempo restante: --:--:--';
+    timerRestanteEl.classList.remove('ativo', 'alerta-fim');
+    return;
+  }
+
+  var agora = new Date();
+  var partesFim = itemAtivo.fim.split(':').map(function (n) {
+    return parseInt(n, 10);
+  });
+  var hFim = partesFim[0] || 0;
+  var mFim = partesFim[1] || 0;
+  var sFim = partesFim[2] || 0;
+
+  var dataFim = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), hFim, mFim, sFim, 0);
+
+  // Suporte caso o horário de término passe da meia-noite (ex.: 23:00 às 01:00)
+  if (itemAtivo.inicio && dataFim <= agora && itemAtivo.inicio > itemAtivo.fim) {
+    dataFim.setDate(dataFim.getDate() + 1);
+  }
+
+  var diffMs = dataFim.getTime() - agora.getTime();
+  if (diffMs <= 0) {
+    timerRestanteEl.textContent = 'Tempo restante: 00:00:00';
+    timerRestanteEl.classList.remove('ativo', 'alerta-fim');
+    return;
+  }
+
+  var totalSeg = Math.floor(diffMs / 1000);
+  var horas = String(Math.floor(totalSeg / 3600)).padStart(2, '0');
+  var minutos = String(Math.floor((totalSeg % 3600) / 60)).padStart(2, '0');
+  var segundos = String(totalSeg % 60).padStart(2, '0');
+
+  timerRestanteEl.textContent = 'Tempo restante: ' + horas + ':' + minutos + ':' + segundos;
+  timerRestanteEl.classList.add('ativo');
+
+  if (totalSeg <= 120) {
+    timerRestanteEl.classList.add('alerta-fim');
+  } else {
+    timerRestanteEl.classList.remove('alerta-fim');
+  }
 }
 
 if (audioPlayer) {
@@ -239,7 +288,10 @@ function atualizarRelogioEAgendamentos() {
     dataAtualEl.textContent = agora.toLocaleDateString('pt-BR', opcoesData);
   }
 
-  if (modoManual) return;
+  if (modoManual) {
+    atualizarTimerRestante(tocandoAtualmente);
+    return;
+  }
 
   var diaSemanaHoje = agora.getDay();
   var dataHojeStr = agora.toDateString();
@@ -266,9 +318,12 @@ function atualizarRelogioEAgendamentos() {
     } else if (audioPlayer && audioPlayer.paused && !timerReconexao) {
       agendarReconexao();
     }
+    atualizarTimerRestante(agendamentoEncontrado);
   } else {
     if (tocandoAtualmente && !modoManual) {
       pararReproducao(false);
+    } else {
+      atualizarTimerRestante(null);
     }
   }
 }
@@ -315,45 +370,6 @@ if (formAgendamento) {
       todosCheck[j].checked = (val >= 1 && val <= 5);
     }
   });
-}
-
-function atualizarTimerRestante(agendamentoAtivo) {
-  const elTimer = document.getElementById("timer-restante");
-  if (!elTimer) return;
-
-  // Se não houver agendamento ativo (ou se for apenas teste manual sem fim)
-  if (!agendamentoAtivo || !agendamentoAtivo.horaFim) {
-    elTimer.textContent = "Tempo restante: --:--:--";
-    elTimer.classList.remove("ativo");
-    return;
-  }
-
-  const agora = new Date();
-  const [hFim, mFim, sFim = 0] = agendamentoAtivo.horaFim.split(":").map(Number);
-
-  const dataFim = new Date(agora);
-  dataFim.setHours(hFim, mFim, sFim, 0);
-
-  // Caso o agendamento atravesse a meia-noite (ex: 23:00 até 01:00)
-  if (dataFim <= agora && agendamentoAtivo.inicio > agendamentoAtivo.horaFim) {
-    dataFim.setDate(dataFim.getDate() + 1);
-  }
-
-  const diffMs = dataFim - agora;
-
-  if (diffMs <= 0) {
-    elTimer.textContent = "Tempo restante: 00:00:00";
-    elTimer.classList.remove("ativo");
-    return;
-  }
-
-  const totalSeg = Math.floor(diffMs / 1000);
-  const horas = String(Math.floor(totalSeg / 3600)).padStart(2, "0");
-  const minutos = String(Math.floor((totalSeg % 3600) / 60)).padStart(2, "0");
-  const segundos = String(totalSeg % 60).padStart(2, "0");
-
-  elTimer.textContent = `Tempo restante: ${horas}:${minutos}:${segundos}`;
-  elTimer.classList.add("ativo");
 }
 
 function salvarERenderizar() {
