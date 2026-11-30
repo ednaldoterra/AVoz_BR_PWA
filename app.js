@@ -30,13 +30,14 @@ var agendamentos = JSON.parse(localStorage.getItem('pwa_agendamentos_links')) ||
 var tocandoAtualmente = null;
 var modoManual = false;
 var timerReconexao = null;
+var tentativasReconexao = 0;
 
 var nomesDias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 // 1. REGISTRO DO SERVICE WORKER (PWA)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=2').then(function (reg) {
+    navigator.serviceWorker.register('./sw.js?v=3').then(function (reg) {
       reg.update();
     }).catch(function (err) {
       console.log('Aviso Service Worker:', err);
@@ -83,13 +84,14 @@ if (btnParar) {
   });
 }
 
-// 4. FUNÇÕES DE REPRODUÇÃO E RECONEXÃO AUTOMÁTICA (WATCHDOG)
+// 4. FUNÇÕES DE REPRODUÇÃO E RECONEXÃO CAUTELOSA
 function iniciarStream(item, isManual) {
   if (tocandoAtualmente && tocandoAtualmente.id === item.id && !audioPlayer.paused) {
     return;
   }
 
   limparWatchdog();
+  tentativasReconexao = 0;
   tocandoAtualmente = item;
   modoManual = Boolean(isManual);
 
@@ -103,29 +105,36 @@ function iniciarStream(item, isManual) {
     btnParar.disabled = false;
   }
 
-  conectarAudio(item.url);
+  conectarAudio(item.url, false);
 }
 
-function conectarAudio(urlOriginal) {
-  atualizarStatusConexao('CONECTANDO AO STREAM...', 'reconnecting');
+function conectarAudio(urlOriginal, forcarNovaTentativa) {
+  atualizarStatusConexao(
+    forcarNovaTentativa ? 'RECONECTANDO AO STREAM...' : 'CONECTANDO AO STREAM...',
+    'reconnecting'
+  );
 
-  var separador = urlOriginal.indexOf('?') !== -1 ? '&' : '?';
-  var urlSemCache = urlOriginal + separador + 'nocache=' + Date.now();
+  var urlFinal = urlOriginal;
+  if (forcarNovaTentativa) {
+    var separador = urlOriginal.indexOf('?') !== -1 ? '&' : '?';
+    urlFinal = urlOriginal + separador + 't=' + Date.now();
+  }
 
-  audioPlayer.src = urlSemCache;
+  audioPlayer.src = urlFinal;
   audioPlayer.load();
 
   var playPromise = audioPlayer.play();
   if (playPromise !== undefined) {
     playPromise
       .then(function () {
+        tentativasReconexao = 0;
         if (indicadorNoAr) indicadorNoAr.classList.add('playing');
         atualizarStatusConexao('NO AR (SINAL ESTÁVEL)', 'ok');
       })
       .catch(function (erro) {
         console.warn('Falha ao iniciar play:', erro);
         if (indicadorNoAr) indicadorNoAr.classList.remove('playing');
-        atualizarStatusConexao('BLOQUEADO OU OFFLINE - TENTANDO...', 'error');
+        atualizarStatusConexao('AGUARDANDO SINAL DO STREAM', 'error');
         agendarReconexao();
       });
   }
@@ -135,15 +144,20 @@ function agendarReconexao() {
   if (!tocandoAtualmente) return;
   if (timerReconexao) return;
 
-  atualizarStatusConexao('SINAL CAIU - RECONECTANDO EM 3s...', 'reconnecting');
+  tentativasReconexao += 1;
+  // Espera mais longa e progressiva: 12s, 20s, depois 30s no máximo
+  var esperaMs = tentativasReconexao === 1 ? 12000 : (tentativasReconexao === 2 ? 20000 : 30000);
+  var segundos = Math.round(esperaMs / 1000);
+
+  atualizarStatusConexao('INSTÁVEL - NOVA TENTATIVA EM ' + segundos + 's...', 'reconnecting');
   if (indicadorNoAr) indicadorNoAr.classList.remove('playing');
 
   timerReconexao = setTimeout(function () {
     timerReconexao = null;
     if (tocandoAtualmente) {
-      conectarAudio(tocandoAtualmente.url);
+      conectarAudio(tocandoAtualmente.url, true);
     }
-  }, 3000);
+  }, esperaMs);
 }
 
 function limparWatchdog() {
@@ -155,6 +169,7 @@ function limparWatchdog() {
 
 function pararReproducao(foiManual) {
   limparWatchdog();
+  tentativasReconexao = 0;
   audioPlayer.pause();
   audioPlayer.removeAttribute('src');
   audioPlayer.load();
@@ -186,15 +201,19 @@ function atualizarStatusConexao(texto, classe) {
 if (audioPlayer) {
   audioPlayer.addEventListener('playing', function () {
     limparWatchdog();
+    tentativasReconexao = 0;
     if (indicadorNoAr) indicadorNoAr.classList.add('playing');
     atualizarStatusConexao('NO AR (SINAL ESTÁVEL)', 'ok');
   });
 
-  audioPlayer.addEventListener('error', function () {
-    if (tocandoAtualmente) agendarReconexao();
+  audioPlayer.addEventListener('waiting', function () {
+    // Apenas avisa que está bufferizando, sem derrubar o stream
+    if (tocandoAtualmente && !audioPlayer.paused) {
+      atualizarStatusConexao('BUFFERIZANDO...', 'reconnecting');
+    }
   });
 
-  audioPlayer.addEventListener('stalled', function () {
+  audioPlayer.addEventListener('error', function () {
     if (tocandoAtualmente) agendarReconexao();
   });
 
