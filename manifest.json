@@ -1,0 +1,22 @@
+{
+  "name": "AVoz_BR_PWA - Agendador de Links",
+  "short_name": "AVoz_BR_PWA",
+  "description": "Agendador automático de links de streaming com reconexão - Desenvolvido por Ednaldo Terra",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#060d18",
+  "theme_color": "#0a192f",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
