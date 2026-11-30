@@ -27,7 +27,7 @@ var totalAgendamentosEl = document.getElementById('total-agendamentos');
 // Estado do Sistema
 var sistemaAtivado = false;
 var agendamentos = JSON.parse(localStorage.getItem('pwa_agendamentos_links')) || [];
-var tocandoAtualmente = null; // Guarda o objeto do agendamento ou teste manual em execução
+var tocandoAtualmente = null;
 var modoManual = false;
 var timerReconexao = null;
 
@@ -44,13 +44,12 @@ if ('serviceWorker' in navigator) {
 
 // 2. DESTRAVAMENTO DE ÁUDIO (AUTOPLAY)
 btnAtivar.addEventListener('click', function () {
-  // Toca um pulso silencioso via AudioContext para liberar o áudio no Chrome
   try {
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
     var ctx = new AudioCtx();
     var osc = ctx.createOscillator();
     var gain = ctx.createGain();
-    gain.gain.value = 0; // Mudo
+    gain.gain.value = 0;
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(0);
@@ -79,7 +78,7 @@ btnParar.addEventListener('click', function () {
 // 4. FUNÇÕES DE REPRODUÇÃO E RECONEXÃO AUTOMÁTICA (WATCHDOG)
 function iniciarStream(item, isManual) {
   if (tocandoAtualmente && tocandoAtualmente.id === item.id && !audioPlayer.paused) {
-    return; // Já está tocando este mesmo link
+    return;
   }
 
   limparWatchdog();
@@ -96,7 +95,6 @@ function iniciarStream(item, isManual) {
 function conectarAudio(urlOriginal) {
   atualizarStatusConexao('CONECTANDO AO STREAM...', 'reconnecting');
 
-  // Adiciona parâmetro anti-cache para forçar sinal ao vivo em reconexões
   var separador = urlOriginal.indexOf('?') !== -1 ? '&' : '?';
   var urlSemCache = urlOriginal + separador + 'nocache=' + Date.now();
 
@@ -121,7 +119,7 @@ function conectarAudio(urlOriginal) {
 
 function agendarReconexao() {
   if (!tocandoAtualmente) return;
-  if (timerReconexao) return; // Já existe uma tentativa agendada
+  if (timerReconexao) return;
 
   atualizarStatusConexao('SINAL CAIU - RECONECTANDO EM 3s...', 'reconnecting');
   indicadorNoAr.classList.remove('playing');
@@ -152,7 +150,6 @@ function pararReproducao(foiManual) {
   atualizarStatusConexao('EM ESPERA', 'idle');
 
   if (foiManual && tocandoAtualmente) {
-    // Marca que este agendamento foi parado manualmente hoje para não religar no segundo seguinte
     tocandoAtualmente.ignorarHoje = new Date().toDateString();
   }
 
@@ -167,7 +164,6 @@ function atualizarStatusConexao(texto, classe) {
   statusConexaoEl.className = 'conn-badge ' + classe;
 }
 
-// Eventos do Player HTML5 para disparar reconexão imediata
 audioPlayer.addEventListener('playing', function () {
   limparWatchdog();
   indicadorNoAr.classList.add('playing');
@@ -199,10 +195,9 @@ function atualizarRelogioEAgendamentos() {
   var opcoesData = { weekday: 'long', day: 'numeric', month: 'long' };
   dataAtualEl.textContent = agora.toLocaleDateString('pt-BR', opcoesData);
 
-  // Se estiver em teste manual, não interfere pelo relógio
   if (modoManual) return;
 
-  var diaSemanaHoje = agora.getDay(); // 0 (Dom) a 6 (Sáb)
+  var diaSemanaHoje = agora.getDay();
   var dataHojeStr = agora.toDateString();
   var agendamentoEncontrado = null;
 
@@ -210,7 +205,6 @@ function atualizarRelogioEAgendamentos() {
     var ag = agendamentos[i];
     var diaValido = ag.dias.indexOf(diaSemanaHoje) !== -1;
 
-    // Garante formato HH:MM:SS
     var inicio = ag.inicio.length === 5 ? ag.inicio + ':00' : ag.inicio;
     var fim = ag.fim.length === 5 ? ag.fim + ':00' : ag.fim;
 
@@ -223,15 +217,12 @@ function atualizarRelogioEAgendamentos() {
   }
 
   if (agendamentoEncontrado) {
-    // Existe um programa para tocar agora
     if (!tocandoAtualmente || tocandoAtualmente.id !== agendamentoEncontrado.id) {
       iniciarStream(agendamentoEncontrado, false);
     } else if (audioPlayer.paused && !timerReconexao) {
-      // Watchdog extra: se pausou sozinho sem timer ativo, força reconexão
       agendarReconexao();
     }
   } else {
-    // Nenhum programa agendado para este horário
     if (tocandoAtualmente && !modoManual) {
       pararReproducao(false);
     }
@@ -273,7 +264,6 @@ formAgendamento.addEventListener('submit', function (e) {
   salvarERenderizar();
   formAgendamento.reset();
 
-  // Remarca Seg a Sex por padrão após limpar
   var todosCheck = document.querySelectorAll('.days-checkboxes input');
   for (var j = 0; j < todosCheck.length; j++) {
     var val = parseInt(todosCheck[j].value, 10);
