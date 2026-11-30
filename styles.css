@@ -72,6 +72,25 @@ body {
   font-weight: 700;
   color: #ffffff;
 }
+/* Timer Regressivo */
+.timer-restante {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--borda);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+.timer-restante.ativo {
+  color: var(--destaque);
+  border-color: rgba(245, 158, 11, 0.45);
+  background-color: rgba(245, 158, 11, 0.1);
+}
 
 .data-atual {
   font-size: 0.85rem;
