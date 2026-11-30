@@ -317,6 +317,45 @@ if (formAgendamento) {
   });
 }
 
+function atualizarTimerRestante(agendamentoAtivo) {
+  const elTimer = document.getElementById("timer-restante");
+  if (!elTimer) return;
+
+  // Se não houver agendamento ativo (ou se for apenas teste manual sem fim)
+  if (!agendamentoAtivo || !agendamentoAtivo.fim) {
+    elTimer.textContent = "Tempo restante: --:--:--";
+    elTimer.classList.remove("ativo");
+    return;
+  }
+
+  const agora = new Date();
+  const [hFim, mFim, sFim = 0] = agendamentoAtivo.fim.split(":").map(Number);
+
+  const dataFim = new Date(agora);
+  dataFim.setHours(hFim, mFim, sFim, 0);
+
+  // Caso o agendamento atravesse a meia-noite (ex: 23:00 até 01:00)
+  if (dataFim <= agora && agendamentoAtivo.inicio > agendamentoAtivo.fim) {
+    dataFim.setDate(dataFim.getDate() + 1);
+  }
+
+  const diffMs = dataFim - agora;
+
+  if (diffMs <= 0) {
+    elTimer.textContent = "Tempo restante: 00:00:00";
+    elTimer.classList.remove("ativo");
+    return;
+  }
+
+  const totalSeg = Math.floor(diffMs / 1000);
+  const horas = String(Math.floor(totalSeg / 3600)).padStart(2, "0");
+  const minutos = String(Math.floor((totalSeg % 3600) / 60)).padStart(2, "0");
+  const segundos = String(totalSeg % 60).padStart(2, "0");
+
+  elTimer.textContent = `Tempo restante: ${horas}:${minutos}:${segundos}`;
+  elTimer.classList.add("ativo");
+}
+
 function salvarERenderizar() {
   localStorage.setItem('pwa_agendamentos_links', JSON.stringify(agendamentos));
   renderizarTabela();
