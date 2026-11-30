@@ -36,44 +36,52 @@ var nomesDias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 // 1. REGISTRO DO SERVICE WORKER (PWA)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function (err) {
+    navigator.serviceWorker.register('./sw.js?v=2').then(function (reg) {
+      reg.update();
+    }).catch(function (err) {
       console.log('Aviso Service Worker:', err);
     });
   });
 }
 
 // 2. DESTRAVAMENTO DE ÁUDIO (AUTOPLAY)
-btnAtivar.addEventListener('click', function () {
-  try {
-    var AudioCtx = window.AudioContext || window.webkitAudioContext;
-    var ctx = new AudioCtx();
-    var osc = ctx.createOscillator();
-    var gain = ctx.createGain();
-    gain.gain.value = 0;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(0);
-    osc.stop(0.1);
-  } catch (e) {
-    console.log('AudioContext fallback');
-  }
+if (btnAtivar) {
+  btnAtivar.addEventListener('click', function () {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      var ctx = new AudioCtx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(0);
+      osc.stop(0.1);
+    } catch (e) {
+      console.log('AudioContext fallback');
+    }
 
-  sistemaAtivado = true;
-  btnAtivar.textContent = '✅ SISTEMA DE ÁUDIO ATIVO';
-  btnAtivar.classList.add('active');
-  statusSistemaEl.textContent = 'PRONTO PARA PLAY AUTOMÁTICO';
-  statusSistemaEl.className = 'sys-badge on';
-});
+    sistemaAtivado = true;
+    btnAtivar.textContent = '✅ SISTEMA DE ÁUDIO ATIVO';
+    btnAtivar.classList.add('active');
+    statusSistemaEl.textContent = 'PRONTO PARA PLAY AUTOMÁTICO';
+    statusSistemaEl.className = 'sys-badge on';
+  });
+}
 
 // 3. CONTROLE DE VOLUME E PARADA MANUAL
-volumeSlider.addEventListener('input', function () {
-  audioPlayer.volume = volumeSlider.value;
-  volumeValorEl.textContent = Math.round(volumeSlider.value * 100) + '%';
-});
+if (volumeSlider) {
+  volumeSlider.addEventListener('input', function () {
+    audioPlayer.volume = volumeSlider.value;
+    volumeValorEl.textContent = Math.round(volumeSlider.value * 100) + '%';
+  });
+}
 
-btnParar.addEventListener('click', function () {
-  pararReproducao(true);
-});
+if (btnParar) {
+  btnParar.addEventListener('click', function () {
+    pararReproducao(true);
+  });
+}
 
 // 4. FUNÇÕES DE REPRODUÇÃO E RECONEXÃO AUTOMÁTICA (WATCHDOG)
 function iniciarStream(item, isManual) {
@@ -85,9 +93,15 @@ function iniciarStream(item, isManual) {
   tocandoAtualmente = item;
   modoManual = Boolean(isManual);
 
-  programaAtualEl.textContent = item.nome + (modoManual ? ' (Teste Manual)' : '');
-  urlAtualEl.textContent = item.url;
-  btnParar.disabled = false;
+  if (programaAtualEl) {
+    programaAtualEl.textContent = item.nome + (modoManual ? ' (Teste Manual)' : '');
+  }
+  if (urlAtualEl) {
+    urlAtualEl.textContent = item.url;
+  }
+  if (btnParar) {
+    btnParar.disabled = false;
+  }
 
   conectarAudio(item.url);
 }
@@ -105,12 +119,12 @@ function conectarAudio(urlOriginal) {
   if (playPromise !== undefined) {
     playPromise
       .then(function () {
-        indicadorNoAr.classList.add('playing');
+        if (indicadorNoAr) indicadorNoAr.classList.add('playing');
         atualizarStatusConexao('NO AR (SINAL ESTÁVEL)', 'ok');
       })
       .catch(function (erro) {
         console.warn('Falha ao iniciar play:', erro);
-        indicadorNoAr.classList.remove('playing');
+        if (indicadorNoAr) indicadorNoAr.classList.remove('playing');
         atualizarStatusConexao('BLOQUEADO OU OFFLINE - TENTANDO...', 'error');
         agendarReconexao();
       });
@@ -122,7 +136,7 @@ function agendarReconexao() {
   if (timerReconexao) return;
 
   atualizarStatusConexao('SINAL CAIU - RECONECTANDO EM 3s...', 'reconnecting');
-  indicadorNoAr.classList.remove('playing');
+  if (indicadorNoAr) indicadorNoAr.classList.remove('playing');
 
   timerReconexao = setTimeout(function () {
     timerReconexao = null;
@@ -145,8 +159,8 @@ function pararReproducao(foiManual) {
   audioPlayer.removeAttribute('src');
   audioPlayer.load();
 
-  indicadorNoAr.classList.remove('playing');
-  btnParar.disabled = true;
+  if (indicadorNoAr) indicadorNoAr.classList.remove('playing');
+  if (btnParar) btnParar.disabled = true;
   atualizarStatusConexao('EM ESPERA', 'idle');
 
   if (foiManual && tocandoAtualmente) {
@@ -155,32 +169,39 @@ function pararReproducao(foiManual) {
 
   tocandoAtualmente = null;
   modoManual = false;
-  programaAtualEl.textContent = 'Nenhum agendamento ativo no momento';
-  urlAtualEl.textContent = 'Aguardando horário programado...';
+  if (programaAtualEl) {
+    programaAtualEl.textContent = 'Nenhum agendamento ativo no momento';
+  }
+  if (urlAtualEl) {
+    urlAtualEl.textContent = 'Aguardando horário programado...';
+  }
 }
 
 function atualizarStatusConexao(texto, classe) {
+  if (!statusConexaoEl) return;
   statusConexaoEl.textContent = texto;
   statusConexaoEl.className = 'conn-badge ' + classe;
 }
 
-audioPlayer.addEventListener('playing', function () {
-  limparWatchdog();
-  indicadorNoAr.classList.add('playing');
-  atualizarStatusConexao('NO AR (SINAL ESTÁVEL)', 'ok');
-});
+if (audioPlayer) {
+  audioPlayer.addEventListener('playing', function () {
+    limparWatchdog();
+    if (indicadorNoAr) indicadorNoAr.classList.add('playing');
+    atualizarStatusConexao('NO AR (SINAL ESTÁVEL)', 'ok');
+  });
 
-audioPlayer.addEventListener('error', function () {
-  if (tocandoAtualmente) agendarReconexao();
-});
+  audioPlayer.addEventListener('error', function () {
+    if (tocandoAtualmente) agendarReconexao();
+  });
 
-audioPlayer.addEventListener('stalled', function () {
-  if (tocandoAtualmente) agendarReconexao();
-});
+  audioPlayer.addEventListener('stalled', function () {
+    if (tocandoAtualmente) agendarReconexao();
+  });
 
-audioPlayer.addEventListener('ended', function () {
-  if (tocandoAtualmente) agendarReconexao();
-});
+  audioPlayer.addEventListener('ended', function () {
+    if (tocandoAtualmente) agendarReconexao();
+  });
+}
 
 // 5. RELÓGIO E VERIFICADOR DE HORÁRIOS (RODA A CADA 1 SEGUNDO)
 function atualizarRelogioEAgendamentos() {
@@ -190,10 +211,14 @@ function atualizarRelogioEAgendamentos() {
   var segundos = String(agora.getSeconds()).padStart(2, '0');
   var horaAtualStr = horas + ':' + minutos + ':' + segundos;
 
-  relogioEl.textContent = horaAtualStr;
+  if (relogioEl) {
+    relogioEl.textContent = horaAtualStr;
+  }
 
-  var opcoesData = { weekday: 'long', day: 'numeric', month: 'long' };
-  dataAtualEl.textContent = agora.toLocaleDateString('pt-BR', opcoesData);
+  if (dataAtualEl) {
+    var opcoesData = { weekday: 'long', day: 'numeric', month: 'long' };
+    dataAtualEl.textContent = agora.toLocaleDateString('pt-BR', opcoesData);
+  }
 
   if (modoManual) return;
 
@@ -219,7 +244,7 @@ function atualizarRelogioEAgendamentos() {
   if (agendamentoEncontrado) {
     if (!tocandoAtualmente || tocandoAtualmente.id !== agendamentoEncontrado.id) {
       iniciarStream(agendamentoEncontrado, false);
-    } else if (audioPlayer.paused && !timerReconexao) {
+    } else if (audioPlayer && audioPlayer.paused && !timerReconexao) {
       agendarReconexao();
     }
   } else {
@@ -232,44 +257,46 @@ function atualizarRelogioEAgendamentos() {
 setInterval(atualizarRelogioEAgendamentos, 1000);
 
 // 6. CADASTRO E LISTAGEM DE AGENDAMENTOS
-formAgendamento.addEventListener('submit', function (e) {
-  e.preventDefault();
+if (formAgendamento) {
+  formAgendamento.addEventListener('submit', function (e) {
+    e.preventDefault();
 
-  var nome = document.getElementById('nome').value.trim();
-  var url = document.getElementById('url').value.trim();
-  var inicio = document.getElementById('hora-inicio').value;
-  var fim = document.getElementById('hora-fim').value;
+    var nome = document.getElementById('nome').value.trim();
+    var url = document.getElementById('url').value.trim();
+    var inicio = document.getElementById('hora-inicio').value;
+    var fim = document.getElementById('hora-fim').value;
 
-  var checkboxes = document.querySelectorAll('.days-checkboxes input:checked');
-  var diasSelecionados = [];
-  for (var i = 0; i < checkboxes.length; i++) {
-    diasSelecionados.push(parseInt(checkboxes[i].value, 10));
-  }
+    var checkboxes = document.querySelectorAll('.days-checkboxes input:checked');
+    var diasSelecionados = [];
+    for (var i = 0; i < checkboxes.length; i++) {
+      diasSelecionados.push(parseInt(checkboxes[i].value, 10));
+    }
 
-  if (diasSelecionados.length === 0) {
-    alert('Selecione pelo menos um dia da semana!');
-    return;
-  }
+    if (diasSelecionados.length === 0) {
+      alert('Selecione pelo menos um dia da semana!');
+      return;
+    }
 
-  var novoAgendamento = {
-    id: Date.now(),
-    nome: nome,
-    url: url,
-    inicio: inicio,
-    fim: fim,
-    dias: diasSelecionados
-  };
+    var novoAgendamento = {
+      id: Date.now(),
+      nome: nome,
+      url: url,
+      inicio: inicio,
+      fim: fim,
+      dias: diasSelecionados
+    };
 
-  agendamentos.push(novoAgendamento);
-  salvarERenderizar();
-  formAgendamento.reset();
+    agendamentos.push(novoAgendamento);
+    salvarERenderizar();
+    formAgendamento.reset();
 
-  var todosCheck = document.querySelectorAll('.days-checkboxes input');
-  for (var j = 0; j < todosCheck.length; j++) {
-    var val = parseInt(todosCheck[j].value, 10);
-    todosCheck[j].checked = (val >= 1 && val <= 5);
-  }
-});
+    var todosCheck = document.querySelectorAll('.days-checkboxes input');
+    for (var j = 0; j < todosCheck.length; j++) {
+      var val = parseInt(todosCheck[j].value, 10);
+      todosCheck[j].checked = (val >= 1 && val <= 5);
+    }
+  });
+}
 
 function salvarERenderizar() {
   localStorage.setItem('pwa_agendamentos_links', JSON.stringify(agendamentos));
@@ -277,6 +304,8 @@ function salvarERenderizar() {
 }
 
 function renderizarTabela() {
+  if (!listaAgendamentosEl || !totalAgendamentosEl) return;
+
   listaAgendamentosEl.innerHTML = '';
   totalAgendamentosEl.textContent = agendamentos.length + (agendamentos.length === 1 ? ' item' : ' itens');
 
